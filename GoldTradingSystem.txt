@@ -1,0 +1,56 @@
+Hệ thống giao dịch vàng XAUUSD
+
+1. Vàng XAUUSD, sàn Exness.
+
+2. Vốn: 2500$
+
+3. Volume giao dịch: 0.01, 0.02
+
+4. Stop loss: 30 - 40 giá, theo vùng giá cản/hỗ trợ
+
+5. TP: 50-60 giá, theo vùng giá cản/hỗ trợ
+
+6. Trade trong ngày, thoát lệnh trong ngày, không giữ qua đêm. 
+    Có nhiều case: Có lệnh chạy 10-15 phút có lãi là cắt ngay, có lệnh phải gồng nếu hit sl quá 2 lệnh thì ngưng giao dịch, lệnh dương gồng tầm 4-5 tiếng đúng TP thì chốt.
+    Có khi thị trường chạy không đúng plan thì cắt 1-2 lệnh âm rồi ngưng giao dịch đợi setup mới.
+    Mục này mình trade linh hoạt, không trade theo cảm tính mà theo "Trade what you see, not what you think". 
+    Dời SL về Entry khi giá đã chạy 30-40 giá, không dời liền khi giá chỉ chạy 10-15 giá vì dễ bị quét rồi chạy tiếp.
+
+7. Thời gian trade trong tuần:
+    Thứ 2: sáng 07:00 đến 14:00 : Không giao dịch, chỉ ngồi quan sát
+               sau 14:00 : Chỉ trade nếu quan sát có điểm vào lệnh phù hợp với hệ thống giao dịch
+    Thứ 3: sáng 07:00 đến 14:00 : Không giao dịch, chỉ ngồi quan sát
+               sau 14:00 : Xem xét setup điểm vào lệnh cho phiên ÂU- MỸ
+    Thứ 4: cả ngày : Chỉ giao dịch khi có điểm vào đúng setup, đúng xu hướng
+    Thứ 5: cả ngày : Chỉ giao dịch khi có điểm vào đúng setup, đúng xu hướng
+    Thứ 6: 07:00 đến 18:00 : có thể trade nếu có điểm vào lệnh phù hợp với hệ thống giao dịch
+               sau 18:00 : không giữ lệnh nếu đang có lệnh - thoát hết, tắt màn hình nghỉ ngơi.
+Thời gian từ sau 24h sẽ tắt app nghỉ ngơi không giao dịch
+
+8. Phương pháp vào lệnh:
+    8.1 Dựa theo RSI khung H1: RSI > 70-80, cân nhắc đợi nến H1 ổn định, tạo vùng giá có lực cản rồi sell xuống. RSI < 30-20, cân nhắc đợi nến H1 ổn định, tạo nến xanh đỏ, có xuất hiện vùng giá rồi canh buy lên.
+    8.2 Dựa vào Vùng Giá Trị (VGT): vùng giá mà tại đó là trước đó là vùng cản/kháng cự hoặc vùng giá tạo nến dằn co giữa phe mua và phe bán.
+
+9. Điểm vào lệnh thông thường tôi hay trade như sau:
+    9.1. Trade thuận xu hướng: 
+               TĂNG: xem xét khung H4/D1 giá đang tăng 50-70 giá ví dụ từ 4200 lên 4250-4270, đợi giá hồi về 4225-4235. Vào khung M5 xem xét giá đóng nến M5, Buy ở 4225-4230, cài SL 30-40 giá, TP 50-70 giá. Ngược lại đối với giá giảm.
+
+    9.2. Trade ngược xu hướng: ví dụ xu hướng trước đó tăng mạnh khung D, giá khung D1 tăng từ 4200 lên 4250, nến H1 đang dừng ở vùng giá 4235-4255. Xem xét cây nến H1 thứ 1 chững lại, nến H1 thứ 2, thứ 3 không tăng nữa và tạo nến đổi màu đỏ (nến bán) --> Vào Sell ở vùng giá 4255-4250, cài SL 30-40 giá, TP 50-60 giá. Và ngược lại với lực nến đang giảm.
+
+    9.3. Đi ngang sideway: nhận biết khi nào vàng vào vùng sideway: sau 1 cú sập mạnh 100-150 giá, hoặc tăng 100-150 giá
+         Sau 1 nhịp giảm 100-150 giá từ 4250 xuống 4150-4100: giá ngay sau sẽ dập dìu trong vùng 4125-4110-4100-4090, qua phiên ÂU-MỸ bắt đầu có nhịp tăng lại. Canh lúc đóng nến giảm ở 4100-4090, vào Buy  trong vùng giá này, cài SL 30-40 giá, TP 50-60 giá. 
+
+10. Khung thời gian nhìn chart và vào lệnh:
+      Nhìn chart: khung M30, H1, H4, D. Khung D/H4 nhìn xu hướng. Khung M30, H1 nhìn để vào lệnh.
+      Không nhìn khung nhỏ M1, M5 vì dễ bị nhiễu.
+
+11. Quản lý vốn
+     Nếu có setup đúng với hệ thống giao dịch đã đặt ra thì tôi vào 2 entry cho mỗi lần giao dịch với phần quản lý vốn như bên dưới:
+     Phần trăm cắt lỗ trên tổng vốn 2500$ là 5% thì 
+     Entry 1 = 2.5%
+     Entry 2 = 2.5%
+Nếu cắt lỗ 2 entry trên thì tắt máy nghỉ, không vào thêm lệnh để gỡ. Nghỉ ngơi đợi có setup khác.
+
+12. Tôi thường trade tránh các tin tức mạnh như: CPI, PPI, FOMC, Fed, Non-Farm... nên hãy thoát lệnh trước 1 tiếng khi có tin ra.
+
+Lưu ý: hệ thống giao dịch trên luôn luôn đặt nguyên tắc kỹ luật lên hàng đầu. Nếu không đáp ứng được thì tuyệt đối không giao dịch.
