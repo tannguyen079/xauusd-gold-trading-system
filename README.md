@@ -4,8 +4,10 @@ Chỉ báo TradingView Pine Script v6 bám sát bộ quy tắc trong `GoldTradin
 
 ## Cấu trúc thư mục
 
-- `XAUUSD_GoldTradingSystem.pine` — Chỉ báo TradingView (Pine Script v6)
+- `XAUUSD_GoldTradingSystem.pine` — Chỉ báo TradingView chính (VGT + RSI + Setup 9.1/9.2/9.3)
+- `XAUUSD_RSI_Sideway.pine` — Chỉ báo giao dịch theo **RSI M30 cho thị trường sideway 50–60 giá/ngày** (xem [docs/RSI_Sideway_M30.md](docs/RSI_Sideway_M30.md))
 - `GoldTradingSystem.txt` — Tài liệu quy tắc hệ thống giao dịch gốc
+- `docs/RSI_Sideway_M30.md` — Quy tắc chi tiết chiến lược RSI Sideway khung M30
 
 ## Tính năng chính
 

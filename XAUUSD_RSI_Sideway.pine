@@ -1,0 +1,512 @@
+//@version=6
+indicator("Gold RSI Sideway M30 [XAUUSD]", shorttitle="GoldRSI SW", overlay=true, max_labels_count=300, max_lines_count=300)
+
+// ============================================================================
+//  CHIẾN LƯỢC GIAO DỊCH VÀNG XAUUSD THEO RSI — THỊ TRƯỜNG SIDEWAY (50-60 GIÁ/NGÀY)
+//  - Khuyến nghị mở trực tiếp trên khung M30 (không repaint)
+//  - Điều kiện 1: Thị trường đi ngang (Sideway) trên khung H4 & H1,
+//                 biên độ ngày phù hợp 50-60 giá
+//  - Điều kiện 2 (RSI tính theo khung M30):
+//      * BUY : 20 < RSI M30 < 30, chờ nến M30 ổn định đổi màu xanh 2-3 nến
+//      * SELL: 70 < RSI M30 < 80, chờ nến M30 ổn định đổi màu đỏ   2-3 nến
+//  - Điều kiện 3: SL / TP / BE / lịch giao dịch / quản lý vốn giữ như hệ thống cũ
+// ============================================================================
+
+// ───────────────────────────── 1. THÔNG SỐ ĐẦU VÀO ───────────────────────────
+grpRisk = "1. Quản lý vốn & SL/TP (giữ như cũ)"
+inpCapital        = input.float(2500.0, "Vốn tài khoản ($)", minval=100.0, step=100.0, group=grpRisk)
+inpMaxRiskPct     = input.float(5.0,    "Rủi ro tối đa / setup (%)", minval=0.5, maxval=20.0, step=0.5, group=grpRisk)
+inpEntries        = input.int(2,        "Số entry mỗi setup", minval=1, maxval=5, group=grpRisk)
+inpFixedLot       = input.float(0.01,   "Lot cố định / entry (0.01 hoặc 0.02)", minval=0.01, maxval=10.0, step=0.01, group=grpRisk)
+inpSlDist         = input.float(35.0,   "Stop Loss (giá vàng, khuyến nghị 30-40)", minval=5.0, step=1.0, group=grpRisk)
+inpTpDist         = input.float(55.0,   "Take Profit (giá vàng, khuyến nghị 50-60)", minval=5.0, step=1.0, group=grpRisk)
+inpBeDist         = input.float(35.0,   "Dời SL về Entry (BE) khi lãi (giá, 30-40)", minval=5.0, step=1.0, group=grpRisk)
+inpMaxDailySL     = input.int(2,        "Dừng trade trong ngày sau tối đa (setup SL)", minval=1, maxval=10, group=grpRisk)
+inpMaxDailyTrades = input.int(2,        "Số lệnh vào tối đa / ngày", minval=1, maxval=10, group=grpRisk)
+inpCooldownBars   = input.int(4,        "Số nến nghỉ tối thiểu sau khi đóng lệnh", minval=0, maxval=48, group=grpRisk)
+
+grpTime = "2. Lịch giao dịch (UTC+7 Việt Nam)"
+inpUseSchedule     = input.bool(true,  "Bật bộ lọc lịch giao dịch trong tuần", group=grpTime)
+inpDayStartHour    = input.int(7,      "Giờ bắt đầu T4/T5/T6 (UTC+7)", minval=0, maxval=23, group=grpTime)
+inpMonTueStartHour = input.int(14,     "T2 & T3: chỉ trade từ giờ (UTC+7)", minval=0, maxval=23, group=grpTime)
+inpFriEndHour      = input.int(18,     "Thứ 6: ngưng & thoát lệnh từ giờ (UTC+7)", minval=0, maxval=23, group=grpTime)
+inpEodCloseHour    = input.int(23,     "Thoát lệnh trong ngày từ giờ (UTC+7)", minval=18, maxval=23, group=grpTime)
+inpUseNewsBlock    = input.bool(false, "Chặn & thoát lệnh trước tin mạnh 1h", group=grpTime)
+inpNewsHour        = input.int(20,     "Giờ ra tin mạnh (UTC+7, vd NFP 20:30)", minval=0, maxval=23, group=grpTime)
+inpNewsMin         = input.int(30,     "Phút ra tin mạnh", minval=0, maxval=59, group=grpTime)
+
+grpSw = "3. Bộ lọc Sideway H4/H1 (biên độ 50-60 giá/ngày)"
+inpAdxLen          = input.int(14,    "Chu kỳ ADX khung H4/H1", minval=5, maxval=50, group=grpSw)
+inpAdxMax          = input.float(25.0,"ADX tối đa H4 & H1 (< 25 = đi ngang)", minval=10.0, maxval=45.0, step=1.0, group=grpSw)
+inpH4SlopeAtrMult  = input.float(1.0, "Độ dốc EMA20 H4 tối đa (× ATR H4)", minval=0.2, maxval=3.0, step=0.1, group=grpSw)
+inpH1MaxRange      = input.float(65.0,"Biên độ 24h khung H1 tối đa (giá vàng)", minval=20.0, maxval=150.0, step=5.0, group=grpSw)
+inpDayRangeMax     = input.float(60.0,"Biên độ ngày tối đa (giá vàng, mặc định 60)", minval=20.0, maxval=150.0, step=5.0, group=grpSw)
+inpDayRangeMin     = input.float(20.0,"Biên độ ngày hôm trước tối thiểu (0 = tắt)", minval=0.0, maxval=100.0, step=5.0, group=grpSw)
+inpUsePrevDayRange = input.bool(true, "Kiểm tra biên độ ngày hôm trước (D1[1])", group=grpSw)
+
+grpRsi = "4. Quy tắc RSI & nến xác nhận (khung M30)"
+inpRsiLen       = input.int(14,    "Chu kỳ RSI khung M30", minval=5, maxval=50, group=grpRsi)
+inpRsiBuyLow    = input.float(20.0,"BUY: RSI M30 >", minval=5.0, maxval=40.0, step=1.0, group=grpRsi)
+inpRsiBuyHigh   = input.float(30.0,"BUY: RSI M30 <", minval=15.0, maxval=50.0, step=1.0, group=grpRsi)
+inpRsiSellLow   = input.float(70.0,"SELL: RSI M30 >", minval=50.0, maxval=85.0, step=1.0, group=grpRsi)
+inpRsiSellHigh  = input.float(80.0,"SELL: RSI M30 <", minval=60.0, maxval=95.0, step=1.0, group=grpRsi)
+inpConfirmBars  = input.int(2,     "Số nến M30 đổi màu ổn định (2-3 nến)", minval=2, maxval=5, group=grpRsi)
+inpArmTimeout   = input.int(6,     "Hết hạn chờ xác nhận sau (số nến M30)", minval=3, maxval=16, group=grpRsi)
+inpMaxBarAtr    = input.float(1.8, "Độ lớn tối đa nến ổn định (× ATR M30)", minval=1.0, maxval=4.0, step=0.1, group=grpRsi)
+inpBaseTol      = input.float(5.0, "Sai số giữ đáy/đỉnh khi chờ đổi màu (giá)", minval=0.0, maxval=20.0, step=0.5, group=grpRsi)
+
+grpVis = "5. Hiển thị (Mặc định: chỉ hiện lệnh vào)"
+inpShowEntryLabels = input.bool(true,        "Hiện nhãn lệnh vào (BUY / SELL)", group=grpVis)
+inpShowLevels      = input.bool(false,       "Hiện đường Entry / SL / TP / BE", group=grpVis)
+inpShowDayRange    = input.bool(false,       "Hiện đường biên Đỉnh/Đáy ngày hiện tại", group=grpVis)
+inpShowBg          = input.bool(false,       "Tô nền mờ giờ nghỉ / tin / không sideway", group=grpVis)
+inpShowDash        = input.bool(false,       "Hiện bảng trạng thái (Dashboard)", group=grpVis)
+inpShowExitLabels  = input.bool(false,       "Hiện nhãn SL / TP / BE / Đóng ngày", group=grpVis)
+inpShowBEInLabel   = input.bool(false,       "Hiện dòng BE trong nhãn lệnh vào", group=grpVis)
+inpDashPos         = input.string("top_right", "Vị trí Dashboard", options=["top_right", "bottom_right", "top_left", "bottom_left"], group=grpVis)
+inpDashSize        = input.string("small",     "Cỡ chữ Dashboard", options=["tiny", "small", "normal"], group=grpVis)
+
+// ───────────────────── 2. THỜI GIAN & LỊCH GIAO DỊCH (UTC+7) ────────────────
+tzVN     = "Asia/Ho_Chi_Minh"
+vnHour   = hour(time, tzVN)
+vnMin    = minute(time, tzVN)
+vnDow    = dayofweek(time, tzVN)
+vnDayKey = year(time, tzVN) * 10000 + month(time, tzVN) * 100 + dayofmonth(time, tzVN)
+isNewDay = vnDayKey != vnDayKey[1]
+
+isMonTue = vnDow == dayofweek.monday or vnDow == dayofweek.tuesday
+isWedThu = vnDow == dayofweek.wednesday or vnDow == dayofweek.thursday
+isFri    = vnDow == dayofweek.friday
+isWknd   = vnDow == dayofweek.saturday or vnDow == dayofweek.sunday
+
+schedOpen = isWknd ? false :
+     isMonTue ? (vnHour >= inpMonTueStartHour and vnHour < inpEodCloseHour) :
+     isWedThu ? (vnHour >= inpDayStartHour and vnHour < inpEodCloseHour) :
+     isFri    ? (vnHour >= inpDayStartHour and vnHour < inpFriEndHour) : false
+
+scheduleOK = not inpUseSchedule or schedOpen
+
+// Chặn & thoát lệnh trước tin mạnh 60 phút (sau tin 30 phút mới mở lại)
+curMinOfDay   = vnHour * 60 + vnMin
+newsMinOfDay  = inpNewsHour * 60 + inpNewsMin
+isNewsBlocked = inpUseNewsBlock and (curMinOfDay >= newsMinOfDay - 60 and curMinOfDay <= newsMinOfDay + 30)
+
+isForceCloseTime = isNewsBlocked or (isFri and vnHour >= inpFriEndHour) or (not isWknd and not isFri and vnHour >= inpEodCloseHour)
+
+dowText = vnDow == dayofweek.monday ? "T2" :
+     vnDow == dayofweek.tuesday   ? "T3" :
+     vnDow == dayofweek.wednesday ? "T4" :
+     vnDow == dayofweek.thursday  ? "T5" :
+     vnDow == dayofweek.friday    ? "T6" :
+     vnDow == dayofweek.saturday  ? "T7" : "CN"
+
+schedStatus = isWknd ? "Nghỉ cuối tuần" :
+     isNewsBlocked ? "Chặn trước tin 1h" :
+     (isFri and vnHour >= inpFriEndHour) ? "T6 sau " + str.tostring(inpFriEndHour) + "h: Nghỉ" :
+     (vnHour >= inpEodCloseHour) ? "Cuối ngày: Đóng lệnh" :
+     (isMonTue and vnHour < inpMonTueStartHour) ? "Sáng " + dowText + ": Quan sát" :
+     (not schedOpen and inpUseSchedule) ? "Ngoài giờ trade" :
+     "ĐƯỢC PHÉP TRADE"
+
+// ───────────────────── 3. DỮ LIỆU ĐA KHUNG (KHÔNG REPAINT) ──────────────────
+chartSec      = timeframe.in_seconds()
+useChartAsM30 = chartSec == 1800
+isTFHigherM30 = chartSec > 1800
+isBadTF       = chartSec != 1800
+
+f_adx(int len) =>
+    [_, _, adxVal] = ta.dmi(len, len)
+    adxVal
+
+rsiChart = ta.rsi(close, inpRsiLen)
+atrChart = ta.atr(14)
+
+// Dữ liệu M30 đã đóng nến (dùng khi mở khung nhỏ hơn M30; khuyến nghị mở đúng M30)
+[m30RsiSec, m30AtrSec, m30TimeSec, m30OSec, m30HSec, m30LSec, m30CSec] =
+     request.security(
+         syminfo.tickerid,
+         "30",
+         [
+             ta.rsi(close, inpRsiLen)[1],
+             ta.atr(14)[1],
+             time[1],
+             open[1], high[1], low[1], close[1]
+         ],
+         lookahead = barmerge.lookahead_on
+     )
+
+// Dữ liệu H1, H4, D1 đã đóng nến để xác nhận thị trường đi ngang & biên độ ngày
+[h1Adx, h1Range24] = request.security(syminfo.tickerid, "60", [f_adx(inpAdxLen)[1], ta.highest(high, 24)[1] - ta.lowest(low, 24)[1]], lookahead = barmerge.lookahead_on)
+[h4Adx, h4Ema20, h4Ema20Prev, h4Atr] = request.security(syminfo.tickerid, "240", [f_adx(inpAdxLen)[1], ta.ema(close, 20)[1], ta.ema(close, 20)[4], ta.atr(14)[1]], lookahead = barmerge.lookahead_on)
+[d1PrevHi, d1PrevLo]             = request.security(syminfo.tickerid, "1D",  [high[1], low[1]], lookahead = barmerge.lookahead_on)
+
+// Đồng bộ dữ liệu M30
+m30Rsi    = useChartAsM30 ? rsiChart : m30RsiSec
+m30Atr    = useChartAsM30 ? atrChart : m30AtrSec
+m30BarKey = useChartAsM30 ? time     : m30TimeSec
+m30O      = useChartAsM30 ? open     : m30OSec
+m30H      = useChartAsM30 ? high     : m30HSec
+m30L      = useChartAsM30 ? low      : m30LSec
+m30C      = useChartAsM30 ? close    : m30CSec
+
+// Biên độ ngày hiện tại (theo giờ UTC+7)
+var float todayHi = na
+var float todayLo = na
+if isNewDay or na(todayHi)
+    todayHi := high
+    todayLo := low
+else
+    todayHi := math.max(todayHi, high)
+    todayLo := math.min(todayLo, low)
+
+todayRange  = nz(todayHi - todayLo, 0.0)
+d1PrevRange = nz(d1PrevHi - d1PrevLo, 0.0)
+
+// Đường biên đỉnh/đáy ngày (chỉ vẽ khi bật inpShowDayRange)
+plot(inpShowDayRange ? todayHi : na, "Đỉnh ngày", color=color.new(color.orange, 40), style=plot.style_linebr, linewidth=1)
+plot(inpShowDayRange ? todayLo : na, "Đáy ngày",  color=color.new(color.aqua, 40),   style=plot.style_linebr, linewidth=1)
+
+// ───────────────────── 4. ĐÁNH GIÁ SIDEWAY H4/H1 & BIÊN ĐỘ NGÀY ──────────────
+h4SlopeOk   = not na(h4Atr) and math.abs(h4Ema20 - h4Ema20Prev) <= h4Atr * inpH4SlopeAtrMult
+h4Sideway   = not na(h4Adx) and h4Adx < inpAdxMax and h4SlopeOk
+h1Sideway   = not na(h1Adx) and h1Adx < inpAdxMax and not na(h1Range24) and h1Range24 <= inpH1MaxRange
+prevDayOk   = not inpUsePrevDayRange or (d1PrevRange >= inpDayRangeMin and d1PrevRange <= inpDayRangeMax)
+todayDayOk  = todayRange <= inpDayRangeMax
+isSidewayOK = h4Sideway and h1Sideway and prevDayOk and todayDayOk
+
+swStatus = isSidewayOK ? "SIDEWAY ĐẠT" :
+     not h4Sideway ? "H4 đang có xu hướng" :
+     not h1Sideway ? "H1 biến động/trend" :
+     not todayDayOk ? "Hôm nay vượt " + str.tostring(inpDayRangeMax, "#.0") + " giá" :
+     "D1 trước ngoài biên"
+
+// Tô nền mờ (chỉ bật khi inpShowBg = true)
+bgcolor(inpShowBg and inpUseSchedule and not schedOpen ? color.new(color.gray, 91) :
+     inpShowBg and isNewsBlocked ? color.new(color.orange, 88) :
+     inpShowBg and not isSidewayOK ? color.new(color.purple, 94) : na, title="Nền nghỉ / tin / trend")
+
+// ───────────── 5. TRẠNG THÁI LỆNH GIẢ LẬP & GIỚI HẠN 2 SL/NGÀY ──────────────
+var int   dailySLCount    = 0
+var int   dailyTradeCount = 0
+var int   lastCloseBar    = -1000
+var bool  inPosition      = false
+var int   posDir          = 0       // 1 = BUY, -1 = SELL
+var float posEntry        = na
+var float posSL           = na
+var float posTP           = na
+var bool  posBEActive     = false
+
+var line  lnEntry = na
+var line  lnSL    = na
+var line  lnTP    = na
+var line  lnBE    = na
+
+if isNewDay
+    dailySLCount    := 0
+    dailyTradeCount := 0
+
+if inPosition
+    float beTrigger = posDir == 1 ? posEntry + inpBeDist : posEntry - inpBeDist
+
+    if inpShowLevels
+        line.set_x2(lnEntry, bar_index + 2)
+        line.set_x2(lnSL,    bar_index + 2)
+        line.set_x2(lnTP,    bar_index + 2)
+        line.set_x2(lnBE,    bar_index + 2)
+
+    bool closedNow = false
+
+    if isForceCloseTime
+        if inpShowExitLabels
+            string forceCloseTxt = isNewsBlocked ? "Thoát tin mạnh" : isFri ? "Đóng T6" : "Đóng ngày"
+            label.new(bar_index, posDir == 1 ? high : low, forceCloseTxt,
+                 style = posDir == 1 ? label.style_label_down : label.style_label_up,
+                 color = color.new(isNewsBlocked ? color.orange : color.gray, 15), textcolor = color.white, size = size.tiny)
+        closedNow := true
+    else if posDir == 1
+        if low <= posSL
+            if posBEActive
+                if inpShowExitLabels
+                    label.new(bar_index, low, "BE", style = label.style_label_up,
+                         color = color.new(color.blue, 15), textcolor = color.white, size = size.tiny)
+            else
+                dailySLCount += 1
+                if inpShowExitLabels
+                    label.new(bar_index, low, "SL (" + str.tostring(dailySLCount) + "/" + str.tostring(inpMaxDailySL) + ")",
+                         style = label.style_label_up, color = color.new(color.red, 10), textcolor = color.white, size = size.tiny)
+            closedNow := true
+        else if high >= posTP
+            if inpShowExitLabels
+                label.new(bar_index, high, "TP ✓", style = label.style_label_down,
+                     color = color.new(color.green, 10), textcolor = color.white, size = size.tiny)
+            closedNow := true
+        else if not posBEActive and high >= beTrigger
+            posBEActive := true
+            posSL       := posEntry
+            if inpShowLevels
+                line.set_y1(lnSL, posEntry)
+                line.set_y2(lnSL, posEntry)
+                line.set_color(lnSL, color.blue)
+                line.set_style(lnSL, line.style_dashed)
+            if inpShowExitLabels
+                label.new(bar_index, high, "Dời SL→BE", style = label.style_label_down,
+                     color = color.new(color.blue, 20), textcolor = color.white, size = size.tiny)
+    else if posDir == -1
+        if high >= posSL
+            if posBEActive
+                if inpShowExitLabels
+                    label.new(bar_index, high, "BE", style = label.style_label_down,
+                         color = color.new(color.blue, 15), textcolor = color.white, size = size.tiny)
+            else
+                dailySLCount += 1
+                if inpShowExitLabels
+                    label.new(bar_index, high, "SL (" + str.tostring(dailySLCount) + "/" + str.tostring(inpMaxDailySL) + ")",
+                         style = label.style_label_down, color = color.new(color.red, 10), textcolor = color.white, size = size.tiny)
+            closedNow := true
+        else if low <= posTP
+            if inpShowExitLabels
+                label.new(bar_index, low, "TP ✓", style = label.style_label_up,
+                     color = color.new(color.green, 10), textcolor = color.white, size = size.tiny)
+            closedNow := true
+        else if not posBEActive and low <= beTrigger
+            posBEActive := true
+            posSL       := posEntry
+            if inpShowLevels
+                line.set_y1(lnSL, posEntry)
+                line.set_y2(lnSL, posEntry)
+                line.set_color(lnSL, color.blue)
+                line.set_style(lnSL, line.style_dashed)
+            if inpShowExitLabels
+                label.new(bar_index, low, "Dời SL→BE", style = label.style_label_up,
+                     color = color.new(color.blue, 20), textcolor = color.white, size = size.tiny)
+
+    if closedNow
+        inPosition   := false
+        posDir       := 0
+        posBEActive  := false
+        lastCloseBar := bar_index
+
+// ───────────── 6. MÁY TRẠNG THÁI RSI M30 & CHỜ 2-3 NẾN ĐỔI MÀU ──────────────
+// Lý do dùng state machine: khi 2-3 nến M30 đổi màu xác nhận hoàn tất, RSI
+// thường đã bật lên trên 30 (hoặc hạ xuống dưới 70). Theo dõi từ lúc RSI chạm
+// đúng vùng 20-30 / 70-80 giúp không bỏ lỡ điểm đảo chiều thực tế.
+var int   lastEvalM30Key   = -1
+var bool  buyArmed         = false
+var int   buyWaitCount     = 0
+var int   buyConfirmCount  = 0
+var float buyArmLow        = na
+var float buyArmRsi        = na
+
+var bool  sellArmed        = false
+var int   sellWaitCount    = 0
+var int   sellConfirmCount = 0
+var float sellArmHigh      = na
+var float sellArmRsi       = na
+
+isNewM30Bar = not isTFHigherM30 and not na(m30BarKey) and m30BarKey != lastEvalM30Key
+m30Range    = math.max(syminfo.mintick, m30H - m30L)
+m30Stable   = not na(m30Atr) and m30Range <= m30Atr * inpMaxBarAtr
+m30Green    = m30C > m30O and m30Stable
+m30Red      = m30C < m30O and m30Stable
+
+bool buySignal  = false
+bool sellSignal = false
+float sigRsiVal = na
+
+if barstate.isconfirmed and isNewM30Bar
+    lastEvalM30Key := m30BarKey
+
+    bool inBuyBand  = not na(m30Rsi) and m30Rsi > inpRsiBuyLow  and m30Rsi < inpRsiBuyHigh
+    bool inSellBand = not na(m30Rsi) and m30Rsi > inpRsiSellLow and m30Rsi < inpRsiSellHigh
+
+    // --- Nhánh BUY: 20 < RSI M30 < 30 ---
+    if inBuyBand
+        if not buyArmed
+            buyArmed        := true
+            buyWaitCount    := 0
+            buyArmLow       := m30L
+            buyArmRsi       := m30Rsi
+            buyConfirmCount := m30Green ? 1 : 0
+        else
+            buyWaitCount    := 0
+            buyArmLow       := math.min(buyArmLow, m30L)
+            buyArmRsi       := m30Rsi
+            buyConfirmCount := m30Green ? buyConfirmCount + 1 : 0
+        // Vào quá mua thì hủy chờ bán nếu đang mở
+        sellArmed        := false
+        sellConfirmCount := 0
+    else if buyArmed
+        buyWaitCount += 1
+        bool buyBroken = (not na(m30Rsi) and m30Rsi <= inpRsiBuyLow) or m30L < buyArmLow - inpBaseTol
+        if buyBroken or buyWaitCount > inpArmTimeout
+            buyArmed        := false
+            buyConfirmCount := 0
+        else if m30Green
+            buyConfirmCount += 1
+        else
+            buyConfirmCount := 0
+
+    // --- Nhánh SELL: 70 < RSI M30 < 80 ---
+    if inSellBand
+        if not sellArmed
+            sellArmed        := true
+            sellWaitCount    := 0
+            sellArmHigh      := m30H
+            sellArmRsi       := m30Rsi
+            sellConfirmCount := m30Red ? 1 : 0
+        else
+            sellWaitCount    := 0
+            sellArmHigh      := math.max(sellArmHigh, m30H)
+            sellArmRsi       := m30Rsi
+            sellConfirmCount := m30Red ? sellConfirmCount + 1 : 0
+        buyArmed        := false
+        buyConfirmCount := 0
+    else if sellArmed
+        sellWaitCount += 1
+        bool sellBroken = (not na(m30Rsi) and m30Rsi >= inpRsiSellHigh) or m30H > sellArmHigh + inpBaseTol
+        if sellBroken or sellWaitCount > inpArmTimeout
+            sellArmed        := false
+            sellConfirmCount := 0
+        else if m30Red
+            sellConfirmCount += 1
+        else
+            sellConfirmCount := 0
+
+    if buyArmed and buyConfirmCount >= inpConfirmBars
+        buySignal := true
+        sigRsiVal := buyArmRsi
+    if sellArmed and sellConfirmCount >= inpConfirmBars
+        sellSignal := true
+        sigRsiVal  := sellArmRsi
+
+// Tổng hợp điều kiện mở lệnh
+cooldownOK = (bar_index - lastCloseBar) >= inpCooldownBars
+canOpen    = barstate.isconfirmed and scheduleOK and not isNewsBlocked and not isForceCloseTime and
+     isSidewayOK and dailySLCount < inpMaxDailySL and dailyTradeCount < inpMaxDailyTrades and
+     cooldownOK and not inPosition
+
+int   newDir    = 0
+float entryRsi  = na
+
+if canOpen
+    if buySignal
+        newDir          := 1
+        entryRsi        := sigRsiVal
+        buyArmed        := false
+        buyConfirmCount := 0
+    else if sellSignal
+        newDir           := -1
+        entryRsi         := sigRsiVal
+        sellArmed        := false
+        sellConfirmCount := 0
+
+// Nếu tín hiệu hoàn tất nhưng bị chặn bởi lịch/sideway/vị thế thì reset để tránh dồn trễ quá xa
+if barstate.isconfirmed and isNewM30Bar and not canOpen
+    if buyArmed and buyConfirmCount >= inpConfirmBars
+        buyArmed        := false
+        buyConfirmCount := 0
+    if sellArmed and sellConfirmCount >= inpConfirmBars
+        sellArmed        := false
+        sellConfirmCount := 0
+
+// ───────────────────── 7. VẼ TÍN HIỆU BUY / SELL + SL / TP / BE ─────────────
+if newDir != 0
+    inPosition      := true
+    dailyTradeCount += 1
+    posDir          := newDir
+    posEntry        := close
+    posSL           := newDir == 1 ? close - inpSlDist : close + inpSlDist
+    posTP           := newDir == 1 ? close + inpTpDist : close - inpTpDist
+    posBEActive     := false
+
+    float bePx = newDir == 1 ? close + inpBeDist : close - inpBeDist
+    if inpShowEntryLabels
+        string tag = (newDir == 1 ? "BUY RSI" : "SELL RSI") + " (" + str.tostring(entryRsi, "#.0") + ")\n" +
+             "E: "  + str.tostring(posEntry, "#.0") + "\n" +
+             "SL: " + str.tostring(posSL,    "#.0") + "\n" +
+             "TP: " + str.tostring(posTP,    "#.0") +
+             (inpShowBEInLabel ? "\nBE: " + str.tostring(bePx, "#.0") : "")
+
+        label.new(
+            x         = bar_index,
+            y         = newDir == 1 ? low - atrChart * 0.4 : high + atrChart * 0.4,
+            text      = tag,
+            style     = newDir == 1 ? label.style_label_up : label.style_label_down,
+            color     = newDir == 1 ? color.new(color.teal, 5) : color.new(color.red, 5),
+            textcolor = color.white,
+            size      = size.small
+        )
+
+    if inpShowLevels
+        lnEntry := line.new(bar_index, posEntry, bar_index + 4, posEntry, color = color.yellow, width = 1, style = line.style_solid)
+        lnSL    := line.new(bar_index, posSL,    bar_index + 4, posSL,    color = color.red,    width = 2, style = line.style_solid)
+        lnTP    := line.new(bar_index, posTP,    bar_index + 4, posTP,    color = color.green,  width = 2, style = line.style_solid)
+        lnBE    := line.new(bar_index, bePx,     bar_index + 4, bePx,     color = color.new(color.blue, 25), width = 1, style = line.style_dotted)
+
+// ───────────────────── 8. TÍNH TOÁN QUẢN LÝ VỐN EXNESS ──────────────────────
+totalRiskBudget = inpCapital * (inpMaxRiskPct / 100.0)
+riskPerEntry    = totalRiskBudget / float(inpEntries)
+rawLotPerEntry  = riskPerEntry / (inpSlDist * 100.0)
+sugLotPerEntry  = math.max(0.01, math.floor(rawLotPerEntry * 100.0) / 100.0)
+
+fixedRiskTotal  = inpFixedLot * 100.0 * inpSlDist * float(inpEntries)
+fixedRiskPct    = inpCapital > 0 ? (fixedRiskTotal / inpCapital) * 100.0 : 0.0
+
+// ───────────────────── 9. BẢNG TRẠNG THÁI (DASHBOARD) ───────────────────────
+tPos = inpDashPos == "top_right"    ? position.top_right :
+     inpDashPos   == "bottom_right" ? position.bottom_right :
+     inpDashPos   == "top_left"     ? position.top_left : position.bottom_left
+
+tSize = inpDashSize == "tiny" ? size.tiny : inpDashSize == "normal" ? size.normal : size.small
+
+var table dash = inpShowDash ? table.new(tPos, 2, 11, bgcolor = color.new(color.black, 20), border_color = color.new(color.gray, 60), border_width = 1) : na
+
+if inpShowDash and barstate.islast
+    color cHdr  = color.new(#1f2937, 5)
+    color cOk   = color.new(color.lime, 10)
+    color cWarn = color.new(color.orange, 0)
+    color cBad  = color.new(color.red, 5)
+    color cVal  = color.white
+
+    table.cell(dash, 0, 0, "GOLD RSI SW M30", text_color = color.yellow, bgcolor = cHdr, text_size = tSize, text_halign = text.align_left)
+    table.cell(dash, 1, 0, dowText + " " + str.format("{0,number,00}:{1,number,00}", vnHour, vnMin), text_color = color.yellow, bgcolor = cHdr, text_size = tSize, text_halign = text.align_right)
+
+    table.cell(dash, 0, 1, "Lịch trade", text_color = color.silver, text_size = tSize, text_halign = text.align_left)
+    table.cell(dash, 1, 1, schedStatus, text_color = (scheduleOK and not isNewsBlocked) ? cOk : cWarn, text_size = tSize, text_halign = text.align_right)
+
+    table.cell(dash, 0, 2, "Sideway H4/H1", text_color = color.silver, text_size = tSize, text_halign = text.align_left)
+    table.cell(dash, 1, 2, swStatus, text_color = isSidewayOK ? cOk : cWarn, text_size = tSize, text_halign = text.align_right)
+
+    table.cell(dash, 0, 3, "ADX H4 / H1", text_color = color.silver, text_size = tSize, text_halign = text.align_left)
+    table.cell(dash, 1, 3, str.tostring(h4Adx, "#.0") + " / " + str.tostring(h1Adx, "#.0"), text_color = (h4Adx < inpAdxMax and h1Adx < inpAdxMax) ? cOk : cWarn, text_size = tSize, text_halign = text.align_right)
+
+    table.cell(dash, 0, 4, "Biên ngày / D1[1]", text_color = color.silver, text_size = tSize, text_halign = text.align_left)
+    table.cell(dash, 1, 4, str.tostring(todayRange, "#.0") + " / " + str.tostring(d1PrevRange, "#.0"), text_color = (todayDayOk and prevDayOk) ? cOk : cWarn, text_size = tSize, text_halign = text.align_right)
+
+    color rsiCol = (m30Rsi > inpRsiSellLow and m30Rsi < inpRsiSellHigh) ? cBad : (m30Rsi > inpRsiBuyLow and m30Rsi < inpRsiBuyHigh) ? cOk : cVal
+    string armTxt = buyArmed ? " [Chờ BUY " + str.tostring(buyConfirmCount) + "/" + str.tostring(inpConfirmBars) + "]" :
+         sellArmed ? " [Chờ SELL " + str.tostring(sellConfirmCount) + "/" + str.tostring(inpConfirmBars) + "]" : ""
+    table.cell(dash, 0, 5, "RSI M30", text_color = color.silver, text_size = tSize, text_halign = text.align_left)
+    table.cell(dash, 1, 5, str.tostring(m30Rsi, "#.0") + armTxt, text_color = rsiCol, text_size = tSize, text_halign = text.align_right)
+
+    table.cell(dash, 0, 6, "SL setup/ngày", text_color = color.silver, text_size = tSize, text_halign = text.align_left)
+    table.cell(dash, 1, 6, str.tostring(dailySLCount) + "/" + str.tostring(inpMaxDailySL) + (dailySLCount >= inpMaxDailySL ? " NGHỈ!" : ""),
+         text_color = dailySLCount >= inpMaxDailySL ? cBad : cOk, text_size = tSize, text_halign = text.align_right)
+
+    table.cell(dash, 0, 7, "Vị thế", text_color = color.silver, text_size = tSize, text_halign = text.align_left)
+    string posTxt = not inPosition ? "Chờ setup" : (posDir == 1 ? "BUY @ " : "SELL @ ") + str.tostring(posEntry, "#.0") + (posBEActive ? " [BE]" : "")
+    table.cell(dash, 1, 7, posTxt, text_color = not inPosition ? color.silver : posDir == 1 ? cOk : cBad, text_size = tSize, text_halign = text.align_right)
+
+    table.cell(dash, 0, 8, "Lot gợi ý/lệnh", text_color = color.silver, text_size = tSize, text_halign = text.align_left)
+    table.cell(dash, 1, 8, str.tostring(sugLotPerEntry, "0.00") + " lot (x" + str.tostring(inpEntries) + ")", text_color = cVal, text_size = tSize, text_halign = text.align_right)
+
+    table.cell(dash, 0, 9, "Rủi ro " + str.tostring(inpFixedLot, "0.00") + "x" + str.tostring(inpEntries), text_color = color.silver, text_size = tSize, text_halign = text.align_left)
+    table.cell(dash, 1, 9, "$" + str.tostring(fixedRiskTotal, "#.0") + " (" + str.tostring(fixedRiskPct, "#.1") + "%)",
+         text_color = fixedRiskPct > inpMaxRiskPct ? cBad : cOk, text_size = tSize, text_halign = text.align_right)
+
+    table.cell(dash, 0, 10, isBadTF ? "CẢNH BÁO TF" : "Lưu ý tin", text_color = isBadTF ? cBad : color.silver, text_size = tSize, text_halign = text.align_left)
+    table.cell(dash, 1, 10, isTFHigherM30 ? "Khung > M30: đổi về M30!" : isBadTF ? "Khuyến nghị mở M30!" : "Tránh CPI/PPI/FOMC/NFP -1h",
+         text_color = isBadTF ? cBad : cWarn, text_size = tSize, text_halign = text.align_right)
+
+alertcondition(newDir == 1,  title="GoldRSI Sideway BUY",  message="GoldRSI SW M30: Co tin hieu BUY moi!")
+alertcondition(newDir == -1, title="GoldRSI Sideway SELL", message="GoldRSI SW M30: Co tin hieu SELL moi!")
