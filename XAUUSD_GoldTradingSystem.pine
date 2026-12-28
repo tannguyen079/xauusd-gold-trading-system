@@ -54,13 +54,14 @@ inp93EuUsOnly        = input.bool(true,   "9.3: Chỉ báo khi vào phiên Âu-M
 inp93ConfirmReversal = input.bool(true,   "9.3: Chờ nến đảo chiều (tránh bắt dao rơi)", group=grpSetup)
 inpImpulseHours      = input.int(24,      "Cửa sổ đo sóng gần nhất (giờ H1)", minval=8, maxval=96, group=grpSetup)
 
-grpVis    = "5. Hiển thị (Mặc định: chỉ hiện lệnh vào)"
-inpShowZones      = input.bool(false,       "Hiện vùng VGT (Kháng cự / Hỗ trợ)", group=grpVis)
-inpShowLevels     = input.bool(false,       "Hiện đường Entry / SL / TP / BE", group=grpVis)
-inpShowBg         = input.bool(false,       "Tô nền mờ giờ KHÔNG trade", group=grpVis)
-inpShowDash       = input.bool(false,       "Hiện bảng trạng thái (Dashboard)", group=grpVis)
-inpShowExitLabels = input.bool(false,       "Hiện nhãn SL / TP / BE / Đóng ngày", group=grpVis)
-inpShowBEInLabel  = input.bool(false,       "Hiện dòng BE trong nhãn lệnh vào", group=grpVis)
+grpVis    = "5. Hiển thị (Mặc định: tắt toàn bộ)"
+inpShowEntryLabels = input.bool(false,       "Hiện nhãn lệnh vào (BUY / SELL)", group=grpVis)
+inpShowZones       = input.bool(false,       "Hiện vùng VGT (Kháng cự / Hỗ trợ)", group=grpVis)
+inpShowLevels      = input.bool(false,       "Hiện đường Entry / SL / TP / BE", group=grpVis)
+inpShowBg          = input.bool(false,       "Tô nền mờ giờ KHÔNG trade", group=grpVis)
+inpShowDash        = input.bool(false,       "Hiện bảng trạng thái (Dashboard)", group=grpVis)
+inpShowExitLabels  = input.bool(false,       "Hiện nhãn SL / TP / BE / Đóng ngày", group=grpVis)
+inpShowBEInLabel   = input.bool(false,       "Hiện dòng BE trong nhãn lệnh vào", group=grpVis)
 inpDashPos        = input.string("top_right", "Vị trí Dashboard", options=["top_right", "bottom_right", "top_left", "bottom_left"], group=grpVis)
 inpDashSize       = input.string("small",     "Cỡ chữ Dashboard", options=["tiny", "small", "normal"], group=grpVis)
 
@@ -509,21 +510,22 @@ if newDir != 0
     posStartBar     := bar_index
 
     float bePx = newDir == 1 ? close + inpBeDist : close - inpBeDist
-    string tag = (newDir == 1 ? "BUY " : "SELL ") + newSetup + "\n" +
-         "E: "  + str.tostring(posEntry, "#.0") + "\n" +
-         "SL: " + str.tostring(posSL,    "#.0") + "\n" +
-         "TP: " + str.tostring(posTP,    "#.0") +
-         (inpShowBEInLabel ? "\nBE: " + str.tostring(bePx, "#.0") : "")
+    if inpShowEntryLabels
+        string tag = (newDir == 1 ? "BUY " : "SELL ") + newSetup + "\n" +
+             "E: "  + str.tostring(posEntry, "#.0") + "\n" +
+             "SL: " + str.tostring(posSL,    "#.0") + "\n" +
+             "TP: " + str.tostring(posTP,    "#.0") +
+             (inpShowBEInLabel ? "\nBE: " + str.tostring(bePx, "#.0") : "")
 
-    label.new(
-        x         = bar_index,
-        y         = newDir == 1 ? low - atrChart * 0.4 : high + atrChart * 0.4,
-        text      = tag,
-        style     = newDir == 1 ? label.style_label_up : label.style_label_down,
-        color     = newDir == 1 ? color.new(color.teal, 5) : color.new(color.red, 5),
-        textcolor = color.white,
-        size      = size.small
-    )
+        label.new(
+            x         = bar_index,
+            y         = newDir == 1 ? low - atrChart * 0.4 : high + atrChart * 0.4,
+            text      = tag,
+            style     = newDir == 1 ? label.style_label_up : label.style_label_down,
+            color     = newDir == 1 ? color.new(color.teal, 5) : color.new(color.red, 5),
+            textcolor = color.white,
+            size      = size.small
+        )
 
     if inpShowLevels
         lnEntry := line.new(bar_index, posEntry, bar_index + 4, posEntry, color = color.yellow, width = 1, style = line.style_solid)
