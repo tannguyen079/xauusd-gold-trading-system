@@ -2,22 +2,24 @@
 
 Tệp chỉ báo: `XAUUSD_RSI_Sideway.pine` (Pine Script v6 — **mở trên khung M30**).
 
-## 1. Điều kiện thị trường (H4 / H1 & biên độ ngày)
+> **Nguyên tắc**: Chỉ sử dụng duy nhất chỉ báo **RSI sẵn có** (khung M30) kết hợp **dữ liệu giá thuần (OHLC)** — **không** thêm ADX, EMA, MA, ATR hay bất kỳ chỉ báo kỹ thuật nào khác.
+
+## 1. Điều kiện thị trường (giá thuần H4 / H1 & biên độ ngày)
 
 Chỉ xét tín hiệu khi **đồng thời** thỏa mãn:
-- **H4 đi ngang**: `ADX(14) < 25` và độ dốc `EMA20` trong 3 nến H4 gần nhất `≤ 1.0 × ATR H4`.
-- **H1 đi ngang**: `ADX(14) < 25` và biên độ 24 giờ gần nhất `≤ 65 giá`.
+- **H4 đi ngang**: trong `12` nến H4 gần nhất (48h), biên độ `≤ 80 giá` và độ lệch ròng `|Close - Open| ≤ 55% × Range` (giá không chạy thẳng 1 chiều).
+- **H1 đi ngang**: trong `24` nến H1 gần nhất (24h), biên độ `≤ 65 giá` và độ lệch ròng `|Close - Open| ≤ 55% × Range`.
 - **Biên độ ngày**: ngày hiện tại chưa vượt `60 giá` (`inpDayRangeMax = 60.0`), và ngày hôm trước (`D1[1]`) nằm trong khoảng `20–60 giá` (có thể chỉnh `inpDayRangeMin = 50.0` nếu muốn lọc chặt đúng `50–60 giá`).
 
 ## 2. Quy tắc vào lệnh (RSI tính theo khung M30)
 
 - **BUY**:
   1. Đợi nến M30 đóng có **`20 < RSI(14) < 30`**.
-  2. Chờ **2–3 nến M30 xanh ổn định** (mặc định `inpConfirmBars = 2`, biên độ nến `≤ 1.8 × ATR M30`, không phá sâu dưới đáy chờ quá `5.0 giá`).
+  2. Chờ **2–3 nến M30 xanh ổn định** (mặc định `inpConfirmBars = 2`, biên độ mỗi nến `≤ 15 giá`, không phá sâu dưới đáy chờ quá `5.0 giá`).
   3. Nếu RSI rơi xuống `≤ 20` (đà xả quá mạnh) hoặc quá `6` nến M30 chưa xác nhận → hủy chờ.
 - **SELL**:
   1. Đợi nến M30 đóng có **`70 < RSI(14) < 80`**.
-  2. Chờ **2–3 nến M30 đỏ ổn định** (không phá vượt đỉnh chờ quá `5.0 giá`).
+  2. Chờ **2–3 nến M30 đỏ ổn định** (biên độ mỗi nến `≤ 15 giá`, không phá vượt đỉnh chờ quá `5.0 giá`).
   3. Nếu RSI vọt lên `≥ 80` (đà tăng phá mạnh) hoặc quá `6` nến M30 chưa xác nhận → hủy chờ.
 
 > **Lý do dùng cơ chế "chờ xác nhận" (state machine)**: khi 2–3 nến M30 đảo màu hoàn tất, RSI thực tế thường đã bật lên trên 30 (hoặc hạ xuống dưới 70). Code ghi nhớ trạng thái từ lúc RSI chạm đúng vùng `20–30` / `70–80`, tránh bỏ lỡ đúng điểm đảo chiều theo quy tắc giao dịch thực tế.
