@@ -18,7 +18,7 @@ Chỉ báo TradingView Pine Script v6 bám sát bộ quy tắc trong `GoldTradin
   - T2/T3 từ 14:00, T4/T5 từ 07:00, T6 từ 07:00–18:00, đóng lệnh cuối ngày từ 23:00.
   - Dừng giao dịch sau **2 setup SL / ngày** (Mục 6), tối đa **2 lệnh / ngày**, nghỉ tối thiểu **4 nến** sau khi đóng lệnh.
   - Tùy chọn chặn và **tự đóng lệnh trước tin mạnh 1 giờ** (`inpUseNewsBlock`).
-- **Hiển thị tối giản mặc định**: **tắt toàn bộ** thành phần vẽ trên chart (`inpShowEntryLabels`, `inpShowZones`, `inpShowLevels`, `inpShowBg`, `inpShowDash`, `inpShowExitLabels`, `inpShowBEInLabel` đều là `false`) và vẫn giữ nguyên logic + `alertcondition`. Khi cần xem lại, chỉ việc bật từng mục trong **Cài đặt → Inputs**.
+- **Hiển thị tối giản mặc định**: chỉ bật nhãn lệnh vào (`inpShowEntryLabels = true`: `BUY` / `SELL` + `E`, `SL`, `TP`). Toàn bộ hiển thị phụ (`inpShowZones`, `inpShowLevels`, `inpShowBg`, `inpShowDash`, `inpShowExitLabels`, `inpShowBEInLabel`) mặc định `false` và có thể bật/tắt bất kỳ lúc nào trong **Cài đặt → Inputs**.
 
 ## Cách cài đặt trên TradingView
 

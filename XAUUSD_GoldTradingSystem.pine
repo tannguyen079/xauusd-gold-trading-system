@@ -54,8 +54,8 @@ inp93EuUsOnly        = input.bool(true,   "9.3: Chỉ báo khi vào phiên Âu-M
 inp93ConfirmReversal = input.bool(true,   "9.3: Chờ nến đảo chiều (tránh bắt dao rơi)", group=grpSetup)
 inpImpulseHours      = input.int(24,      "Cửa sổ đo sóng gần nhất (giờ H1)", minval=8, maxval=96, group=grpSetup)
 
-grpVis    = "5. Hiển thị (Mặc định: tắt toàn bộ)"
-inpShowEntryLabels = input.bool(false,       "Hiện nhãn lệnh vào (BUY / SELL)", group=grpVis)
+grpVis    = "5. Hiển thị (Mặc định: chỉ hiện lệnh vào)"
+inpShowEntryLabels = input.bool(true,        "Hiện nhãn lệnh vào (BUY / SELL)", group=grpVis)
 inpShowZones       = input.bool(false,       "Hiện vùng VGT (Kháng cự / Hỗ trợ)", group=grpVis)
 inpShowLevels      = input.bool(false,       "Hiện đường Entry / SL / TP / BE", group=grpVis)
 inpShowBg          = input.bool(false,       "Tô nền mờ giờ KHÔNG trade", group=grpVis)
