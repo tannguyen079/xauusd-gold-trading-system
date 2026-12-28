@@ -38,14 +38,15 @@ inpNewsHour        = input.int(20,     "Giờ ra tin mạnh (UTC+7, vd NFP 20:30
 inpNewsMin         = input.int(30,     "Phút ra tin mạnh", minval=0, maxval=59, group=grpTime)
 
 grpSw = "3. Lọc Sideway H4/H1 bằng giá thuần (50-60 giá/ngày)"
-inpH4Bars          = input.int(12,    "Số nến H4 đo vùng đi ngang (12 nến = 48h)", minval=4, maxval=30, group=grpSw)
-inpH4MaxRange      = input.float(80.0,"Biên độ H4 tối đa (giá vàng)", minval=20.0, maxval=200.0, step=5.0, group=grpSw)
-inpH4MaxNetRatio   = input.float(0.55,"Độ lệch ròng |C-O|/Range H4 tối đa", minval=0.20, maxval=0.90, step=0.05, group=grpSw)
-inpH1MaxRange      = input.float(65.0,"Biên độ 24h khung H1 tối đa (giá vàng)", minval=20.0, maxval=150.0, step=5.0, group=grpSw)
-inpH1MaxNetRatio   = input.float(0.55,"Độ lệch ròng |C-O|/Range H1 tối đa", minval=0.20, maxval=0.90, step=0.05, group=grpSw)
-inpDayRangeMax     = input.float(60.0,"Biên độ ngày tối đa (giá vàng, mặc định 60)", minval=20.0, maxval=150.0, step=5.0, group=grpSw)
-inpDayRangeMin     = input.float(20.0,"Biên độ ngày hôm trước tối thiểu (0 = tắt)", minval=0.0, maxval=100.0, step=5.0, group=grpSw)
-inpUsePrevDayRange = input.bool(true, "Kiểm tra biên độ ngày hôm trước (D1[1])", group=grpSw)
+inpUseSidewayFilter = input.bool(true, "Bật bộ lọc Sideway H4/H1 & biên độ ngày", group=grpSw)
+inpH4Bars           = input.int(12,    "Số nến H4 đo vùng đi ngang (12 nến = 48h)", minval=4, maxval=30, group=grpSw)
+inpH4MaxRange       = input.float(100.0,"Biên độ H4 tối đa (giá vàng)", minval=20.0, maxval=300.0, step=5.0, group=grpSw)
+inpH4MaxNetRatio    = input.float(0.65,"Độ lệch ròng |C-O|/Range H4 tối đa", minval=0.20, maxval=1.00, step=0.05, group=grpSw)
+inpH1MaxRange       = input.float(75.0,"Biên độ 24h khung H1 tối đa (giá vàng)", minval=20.0, maxval=250.0, step=5.0, group=grpSw)
+inpH1MaxNetRatio    = input.float(0.65,"Độ lệch ròng |C-O|/Range H1 tối đa", minval=0.20, maxval=1.00, step=0.05, group=grpSw)
+inpDayRangeMax      = input.float(60.0,"Biên độ ngày hôm nay tối đa (giá vàng)", minval=20.0, maxval=200.0, step=5.0, group=grpSw)
+inpDayRangeMin      = input.float(20.0,"Biên độ ngày hôm trước tối thiểu (0 = tắt)", minval=0.0, maxval=100.0, step=5.0, group=grpSw)
+inpUsePrevDayRange  = input.bool(false,"Kiểm tra thêm biên độ ngày hôm trước (D1[1])", group=grpSw)
 
 grpRsi = "4. Quy tắc RSI & nến xác nhận (khung M30)"
 inpRsiLen       = input.int(14,    "Chu kỳ RSI khung M30", minval=5, maxval=50, group=grpRsi)
@@ -55,8 +56,8 @@ inpRsiSellLow   = input.float(70.0,"SELL: RSI M30 >", minval=50.0, maxval=85.0, 
 inpRsiSellHigh  = input.float(80.0,"SELL: RSI M30 <", minval=60.0, maxval=95.0, step=1.0, group=grpRsi)
 inpConfirmBars  = input.int(2,     "Số nến M30 đổi màu ổn định (2-3 nến)", minval=2, maxval=5, group=grpRsi)
 inpArmTimeout   = input.int(6,     "Hết hạn chờ xác nhận sau (số nến M30)", minval=3, maxval=16, group=grpRsi)
-inpMaxBarRange  = input.float(15.0,"Biên độ tối đa 1 nến M30 ổn định (giá)", minval=2.0, maxval=50.0, step=1.0, group=grpRsi)
-inpBaseTol      = input.float(5.0, "Sai số giữ đáy/đỉnh khi chờ đổi màu (giá)", minval=0.0, maxval=20.0, step=0.5, group=grpRsi)
+inpMaxBarRange  = input.float(25.0,"Biên độ tối đa 1 nến M30 ổn định (giá)", minval=2.0, maxval=80.0, step=1.0, group=grpRsi)
+inpBaseTol      = input.float(8.0, "Sai số giữ đáy/đỉnh khi chờ đổi màu (giá)", minval=0.0, maxval=30.0, step=0.5, group=grpRsi)
 
 grpVis = "5. Hiển thị (Mặc định: chỉ hiện lệnh vào)"
 inpShowEntryLabels = input.bool(true,        "Hiện nhãn lệnh vào (BUY / SELL)", group=grpVis)
@@ -189,9 +190,10 @@ h1Sideway   = h1Range24 > 0 and h1Range24 <= inpH1MaxRange and h1NetMove <= h1Ra
 
 prevDayOk   = not inpUsePrevDayRange or (d1PrevRange >= inpDayRangeMin and d1PrevRange <= inpDayRangeMax)
 todayDayOk  = todayRange <= inpDayRangeMax
-isSidewayOK = h4Sideway and h1Sideway and prevDayOk and todayDayOk
+isSidewayOK = not inpUseSidewayFilter or (h4Sideway and h1Sideway and prevDayOk and todayDayOk)
 
-swStatus = isSidewayOK ? "SIDEWAY ĐẠT" :
+swStatus = not inpUseSidewayFilter ? "ĐÃ TẮT LỌC SW" :
+     isSidewayOK ? "SIDEWAY ĐẠT" :
      not h4Sideway ? "H4 đang có xu hướng" :
      not h1Sideway ? "H1 biến động/trend" :
      not todayDayOk ? "Hôm nay vượt " + str.tostring(inpDayRangeMax, "#.0") + " giá" :
@@ -396,6 +398,18 @@ if barstate.isconfirmed and isNewM30Bar
         sellSignal := true
         sigRsiVal  := sellArmRsi
 
+var int dbgSigTotal = 0
+var int dbgShown    = 0
+var int dbgBlkSw    = 0
+var int dbgBlkSched = 0
+
+if barstate.isconfirmed and isNewM30Bar and (buySignal or sellSignal)
+    dbgSigTotal += 1
+    if not isSidewayOK
+        dbgBlkSw += 1
+    else if not scheduleOK or isNewsBlocked or isForceCloseTime
+        dbgBlkSched += 1
+
 // Tổng hợp điều kiện mở lệnh
 cooldownOK = (bar_index - lastCloseBar) >= inpCooldownBars
 canOpen    = barstate.isconfirmed and scheduleOK and not isNewsBlocked and not isForceCloseTime and
@@ -409,11 +423,13 @@ if canOpen
     if buySignal
         newDir          := 1
         entryRsi        := sigRsiVal
+        dbgShown        += 1
         buyArmed        := false
         buyConfirmCount := 0
     else if sellSignal
         newDir           := -1
         entryRsi         := sigRsiVal
+        dbgShown         += 1
         sellArmed        := false
         sellConfirmCount := 0
 
@@ -477,7 +493,7 @@ tPos = inpDashPos == "top_right"    ? position.top_right :
 
 tSize = inpDashSize == "tiny" ? size.tiny : inpDashSize == "normal" ? size.normal : size.small
 
-var table dash = inpShowDash ? table.new(tPos, 2, 11, bgcolor = color.new(color.black, 20), border_color = color.new(color.gray, 60), border_width = 1) : na
+var table dash = inpShowDash ? table.new(tPos, 2, 12, bgcolor = color.new(color.black, 20), border_color = color.new(color.gray, 60), border_width = 1) : na
 
 if inpShowDash and barstate.islast
     color cHdr  = color.new(#1f2937, 5)
@@ -522,9 +538,18 @@ if inpShowDash and barstate.islast
     table.cell(dash, 1, 9, "$" + str.tostring(fixedRiskTotal, "#.0") + " (" + str.tostring(fixedRiskPct, "#.1") + "%)",
          text_color = fixedRiskPct > inpMaxRiskPct ? cBad : cOk, text_size = tSize, text_halign = text.align_right)
 
-    table.cell(dash, 0, 10, isBadTF ? "CẢNH BÁO TF" : "Lưu ý tin", text_color = isBadTF ? cBad : color.silver, text_size = tSize, text_halign = text.align_left)
-    table.cell(dash, 1, 10, isTFHigherM30 ? "Khung > M30: đổi về M30!" : isBadTF ? "Khuyến nghị mở M30!" : "Tránh CPI/PPI/FOMC/NFP -1h",
+    table.cell(dash, 0, 10, "Lệnh / Chặn SW / Lịch", text_color = color.silver, text_size = tSize, text_halign = text.align_left)
+    table.cell(dash, 1, 10, str.tostring(dbgShown) + " / " + str.tostring(dbgBlkSw) + " / " + str.tostring(dbgBlkSched) + " (tổng " + str.tostring(dbgSigTotal) + ")",
+         text_color = dbgShown > 0 ? cOk : cWarn, text_size = tSize, text_halign = text.align_right)
+
+    table.cell(dash, 0, 11, isBadTF ? "CẢNH BÁO TF" : "Lưu ý tin", text_color = isBadTF ? cBad : color.silver, text_size = tSize, text_halign = text.align_left)
+    table.cell(dash, 1, 11, isTFHigherM30 ? "Khung > M30: đổi về M30!" : isBadTF ? "Khuyến nghị mở M30!" : "Tránh CPI/PPI/FOMC/NFP -1h",
          text_color = isBadTF ? cBad : cWarn, text_size = tSize, text_halign = text.align_right)
+
+// Cảnh báo nổi nhỏ chỉ hiện khi mở sai khung > M30 (để tránh chart trống không rõ lý do)
+var table tfWarn = (isTFHigherM30 and not inpShowDash) ? table.new(position.top_right, 1, 1, bgcolor = color.new(color.orange, 10), border_color = color.white, border_width = 1) : na
+if isTFHigherM30 and not inpShowDash and barstate.islast
+    table.cell(tfWarn, 0, 0, "GoldRSI SW: Hãy chuyển khung về M30 để hiện lệnh!", text_color = color.white, text_size = size.small)
 
 alertcondition(newDir == 1,  title="GoldRSI Sideway BUY",  message="GoldRSI SW M30: Co tin hieu BUY moi!")
 alertcondition(newDir == -1, title="GoldRSI Sideway SELL", message="GoldRSI SW M30: Co tin hieu SELL moi!")
